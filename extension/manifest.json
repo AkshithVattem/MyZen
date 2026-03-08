@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "MyZen",
+  "description": "Tracks lecture transcript, focus, posture, and mood in Google Meet using OpenAI Vision and sends data to the backend.",
+  "version": "2.0.0",
+  "permissions": ["scripting", "activeTab", "storage", "tabs"],
+  "host_permissions": ["https://meet.google.com/*", "http://localhost:4001/*", "http://127.0.0.1:4001/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "MyZen"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://meet.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

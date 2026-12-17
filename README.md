@@ -2,10 +2,10 @@
 
 # 🧘 MyZen
 
+### 🏅 Honorable Mention at Stang Hacks
+
 **An AI wellness companion for Google Meet.**
 MyZen watches your posture, focus, and mood during long calls and lectures, and gently nudges you in the Meet chat when you need a stretch, a break, or a recap.
-
-🏅 **Honorable Mention, Stang Hacks**
 
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Extension_(MV3)-4285F4?logo=googlechrome&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)

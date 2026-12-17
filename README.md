@@ -85,7 +85,7 @@ flowchart LR
 ### 1. Install and configure the backend
 
 ```bash
-git clone https://github.com/kushalmamidala/MyZen.git
+git clone https://github.com/AkshithVattem/MyZen.git
 cd MyZen
 npm install
 cp .env.example .env   # then paste your OPENAI_API_KEY into .env

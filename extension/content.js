@@ -417,6 +417,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     meetConfig.email = message.email;
     meetConfig.backendUrl = message.backendUrl;
     log({ msg: 'Config updated from popup', meetConfig });
+    setupPostureOverlay();
+    setupAIStatusPanel();
     if (!hasSentJoinMessage) {
       hasSentJoinMessage = true;
       sendToMeetChat('[MyZen] Hi! I’m here to help with posture, focus, and wellness. I’ll chime in if I notice you could use a nudge.');

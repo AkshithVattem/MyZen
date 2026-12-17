@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "MyZen",
-  "description": "Tracks lecture transcript, focus, posture, and mood in Google Meet using OpenAI Vision and sends data to the backend.",
+  "description": "AI wellness companion for Google Meet: tracks posture, focus and mood with OpenAI Vision and nudges you in chat.",
   "version": "2.0.0",
   "permissions": ["scripting", "activeTab", "storage", "tabs"],
-  "host_permissions": ["https://meet.google.com/*", "http://localhost:4001/*", "http://127.0.0.1:4001/*"],
+  "host_permissions": ["https://meet.google.com/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

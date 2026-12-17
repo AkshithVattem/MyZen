@@ -1,19 +1,25 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { WebSocketServer } from 'ws';
 import OpenAI, { RateLimitError } from 'openai';
 import nodemailer from 'nodemailer';
 import { z } from 'zod';
 
-const PORT = Number(process.env.PORT) || 4000;
+const PORT = Number(process.env.PORT) || 4001;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
 
 if (!OPENAI_API_KEY) {
   console.warn('OPENAI_API_KEY is not set. AI features will be disabled.');
 }
 
-const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
+// Only construct the client when a key is present, so the server still runs (with
+// static fallback messages) when AI is not configured.
+const openaiClient = OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null;
+
+function getOpenAI(): OpenAI {
+  if (!openaiClient) throw new Error('OpenAI is not configured (missing OPENAI_API_KEY).');
+  return openaiClient;
+}
 const app = express();
 
 app.use(cors());
@@ -23,7 +29,7 @@ app.get('/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'MyZen backend',
-    endpoints: { 'POST /api/meeting/analyze-frame': true },
+    aiEnabled: Boolean(OPENAI_API_KEY),
   });
 });
 
@@ -94,12 +100,6 @@ const summarySchema = z.object({
   meetingId: z.string(),
 });
 
-const alertsSchema = z.object({
-  meetingId: z.string(),
-  participantEmail: z.string().email(),
-  alertIds: z.array(z.string()),
-});
-
 type PendingAlert = {
   id: string;
   meetingId: string;
@@ -130,7 +130,11 @@ async function generateWellnessQuestion(
   type: PendingAlert['type'],
   context: { posture?: string; emotion?: string },
 ): Promise<string> {
-  if (!OPENAI_API_KEY) return WELLNESS_STATIC_MESSAGES[type] ?? WELLNESS_STATIC_MESSAGES.focus;
+  const fallback = () =>
+    WELLNESS_STATIC_MESSAGES[context.emotion?.toLowerCase().trim() ?? ''] ??
+    WELLNESS_STATIC_MESSAGES[type] ??
+    WELLNESS_STATIC_MESSAGES.focus;
+  if (!OPENAI_API_KEY) return fallback();
   const ctxParts: string[] = [];
   if (context.posture) ctxParts.push(`posture: ${context.posture}`);
   if (context.emotion) ctxParts.push(`emotion: ${context.emotion}`);
@@ -138,7 +142,7 @@ async function generateWellnessQuestion(
 
   try {
     const q = await withRetry(async () => {
-      const completion = await openai.chat.completions.create({
+      const completion = await getOpenAI().chat.completions.create({
         model: 'gpt-4o-mini',
         messages: [
           {
@@ -158,8 +162,7 @@ async function generateWellnessQuestion(
   } catch (e) {
     console.warn('generateWellnessQuestion failed', e);
   }
-  const key = context.emotion?.toLowerCase() || type;
-  return WELLNESS_STATIC_MESSAGES[key] ?? WELLNESS_STATIC_MESSAGES.focus;
+  return fallback();
 }
 
 function maybeCreateAlert(meetingId: string, participantEmail: string, type: PendingAlert['type'], message: string) {
@@ -494,13 +497,17 @@ ${sceneText}`
 ${contentSource || 'No content data.'}`
         : '';
 
-    const summary =
-      fullPrompt && OPENAI_API_KEY
-        ? await runOpenAIPrompt(
-            'Summarize meetings based on what actually happened (screenshots describe what was on screen). Part 1: meeting content. Part 2: brief wellness. Be concise.',
-            fullPrompt,
-          )
-        : fullPrompt || 'No data yet. Join a meeting with MyZen to capture screenshots.';
+    let summary: string;
+    if (!fullPrompt) {
+      summary = 'No data yet. Join a meeting with MyZen to capture screenshots.';
+    } else if (!OPENAI_API_KEY) {
+      summary = `AI summary unavailable (OPENAI_API_KEY not set).\n\nWellness stats: ${healthCtx || 'N/A'}`;
+    } else {
+      summary = await runOpenAIPrompt(
+        'Summarize meetings based on what actually happened (screenshots describe what was on screen). Part 1: meeting content. Part 2: brief wellness. Be concise.',
+        fullPrompt,
+      );
+    }
 
     return res.json({ summary, stats });
   } catch (err) {
@@ -590,7 +597,7 @@ async function runOpenAIWithImage(
     return JSON.stringify({ posture: 'unknown', emotion: 'unknown', message: 'OpenAI not configured.' });
   }
   return withRetry(async () => {
-  const completion = await openai.chat.completions.create({
+  const completion = await getOpenAI().chat.completions.create({
     model: 'gpt-4o-mini',
     messages: [
       {
@@ -616,7 +623,7 @@ async function runOpenAIPrompt(systemPrompt: string, userContent: string) {
     return 'OpenAI is not configured (missing OPENAI_API_KEY).';
   }
   return withRetry(async () => {
-  const completion = await openai.chat.completions.create({
+  const completion = await getOpenAI().chat.completions.create({
     model: 'gpt-4o-mini',
     messages: [
       { role: 'system', content: systemPrompt },
@@ -674,10 +681,9 @@ QUESTION: ${question}`;
 function computeFocusSummary(meeting: MeetingState) {
   const issues: string[] = [];
   for (const [participant, metrics] of meeting.metricsByParticipant) {
-    if (!metrics.length) continue;
-    const avgFocus =
-      metrics.reduce((acc, m) => acc + (m.focusScore ?? 0), 0) /
-      metrics.filter((m) => m.focusScore !== undefined).length || 0;
+    const focusValues = metrics.map((m) => m.focusScore).filter((v): v is number => v !== undefined);
+    if (!focusValues.length) continue;
+    const avgFocus = focusValues.reduce((acc, v) => acc + v, 0) / focusValues.length;
     if (avgFocus < 0.4) {
       issues.push(`${participant} had low average focus (${(avgFocus * 100).toFixed(0)}%).`);
     }
@@ -793,24 +799,10 @@ ${summary}
 
 function tryListen(port: number) {
   const server = app.listen(port, () => {
-    console.log(`Backend listening on http://localhost:${port}`);
-    console.log('  POST /api/meeting/analyze-frame ready');
+    console.log(`MyZen backend listening on http://localhost:${port}`);
     if (port !== PORT) {
-      console.log(`  (Port ${PORT} was in use. Using ${port}. Set Backend URL to http://localhost:${port})`);
+      console.log(`  (Port ${PORT} was in use. Set the extension's Backend URL to http://localhost:${port})`);
     }
-    const wss = new WebSocketServer({ server });
-    wss.on('connection', (socket) => {
-      socket.on('message', (data) => {
-        try {
-          const payload = JSON.parse(data.toString());
-          if (payload.type === 'checkin') {
-            console.log('Received participant checkin', payload);
-          }
-        } catch (err) {
-          console.error('Invalid WS message', err);
-        }
-      });
-    });
   });
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE' && port === PORT) {

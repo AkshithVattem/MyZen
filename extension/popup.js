@@ -243,7 +243,7 @@ checkBackendBtn.addEventListener('click', () => {
       throw new Error('fetch failed');
     })
     .catch(() => {
-      statusEl.textContent = 'Cannot reach backend. 1) Open Terminal. 2) cd meet-health-bot  3) npm run dev  4) Leave it running. 5) Set Backend URL to http://127.0.0.1:4001 and click Check connection again.';
+      statusEl.textContent = 'Cannot reach backend. Run `npm run dev` in the MyZen folder, leave it running, then click Check connection again (try http://127.0.0.1:4001 if localhost fails).';
       statusEl.style.color = '#f97373';
     });
 });

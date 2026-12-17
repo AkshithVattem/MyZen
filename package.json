@@ -1,31 +1,40 @@
 {
-  "name": "MyZen",
+  "name": "myzen",
   "version": "1.0.0",
-  "description": "",
+  "description": "AI wellness companion for Google Meet: tracks posture, focus and emotion, and nudges you in chat when you need a break.",
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only backend/server.ts",
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "google-meet",
+    "chrome-extension",
+    "openai",
+    "wellness",
+    "posture",
+    "hackathon"
+  ],
+  "license": "MIT",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "dotenv": "^16.4.5",
-    "openai": "^4.73.0",
     "cors": "^2.8.6",
+    "dotenv": "^16.4.5",
     "express": "^5.2.1",
-    "nodemailer": "^8.0.1",
-    "ws": "^8.19.0",
+    "nodemailer": "^10.6.7",
+    "openai": "^6.0.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^25.3.5",
-    "@types/ws": "^8.18.1",
+    "@types/nodemailer": "^7.0.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3"
   }
